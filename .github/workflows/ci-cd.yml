@@ -1,0 +1,44 @@
+name: Stockly CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  continuous-integration:
+    name: Validate and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Python syntax
+        run: |
+          python -m py_compile starter/lambda_function.py
+
+      - name: Validate deployment script
+        run: |
+          bash -n starter/deploy.sh
+
+      - name: Package Lambda function
+        run: |
+          mkdir -p dist
+          zip -j dist/function.zip starter/lambda_function.py
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockly-lambda
+          path: dist/function.zip
