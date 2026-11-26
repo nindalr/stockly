@@ -1,78 +1,116 @@
 # Stockly — Deployment Plan
 
-## 1. Environment
+## 1. Deployment Objectives
 
-- Platform: AWS Learner Lab
-- Architecture: Serverless
-- Region: us-east-1 (planned)
+Menyiapkan infrastruktur serverless yang dapat digunakan untuk menjalankan sistem manajemen inventaris Stockly dengan memperhatikan keamanan, efisiensi biaya, dan kemudahan deployment ulang.
 
-## 2. Infrastructure Configuration
+## 2. AWS Environment
 
-### Amazon DynamoDB
-
-- Table name: stockly-products
-- Partition key: productId
-- Key type: String
-- Capacity mode: On-demand
-
-### AWS Lambda
-
-- Function name: stockly-function
+- Environment: AWS Academy Sandbox
+- Region: us-east-1
 - Runtime: Python 3.12
-- Architecture: x86_64
-- Memory: 128 MB
-- Timeout: 10 seconds
-- Execution role: Existing permitted IAM role
+- Execution Role: LabRole
+- Deployment Tool: AWS CLI
 
-### Amazon API Gateway
+## 3. AWS Resources
 
-- API name: stockly-api
-- API type: REST API
-- Integration: AWS Lambda
-- Deployment stage: dev
+| Resource | Configuration |
+|---|---|
+| AWS Lambda | stockly-test-function |
+| Runtime | Python 3.12 |
+| Memory | 128 MB |
+| Timeout | 15 seconds |
+| Amazon S3 | stockly-test-{account-id} |
+| Function URL | AWS_IAM authentication |
+| IAM | Existing LabRole |
+| CloudWatch | Lambda execution logs |
 
-### Amazon CloudWatch
+## 4. Deployment Stages
 
-- Lambda execution logs
-- Function invocation monitoring
-- Error monitoring
+### Stage 1 — Environment Preparation
 
-## 3. Deployment Steps
+- Start AWS Academy Sandbox.
+- Open AWS CloudShell.
+- Verify AWS credentials.
+- Verify IAM LabRole availability.
 
-1. Start AWS Learner Lab.
-2. Create the DynamoDB table.
-3. Create the Lambda function.
-4. Configure IAM permissions.
-5. Configure Lambda environment variables.
-6. Create API Gateway.
-7. Integrate API Gateway with Lambda.
-8. Deploy the API to the dev stage.
-9. Perform connectivity and function testing.
-10. Capture configuration and testing evidence.
+### Stage 2 — Infrastructure Provisioning
 
-## 4. Security Plan
+- Create an Amazon S3 bucket.
+- Enable Block Public Access.
+- Verify server-side encryption.
+- Package Lambda source code.
+- Create AWS Lambda function.
+- Configure Lambda environment variables.
+- Create Lambda Function URL.
 
-- Use IAM roles instead of hardcoded credentials.
-- Apply least privilege permissions where permitted.
-- Use HTTPS for API communication.
-- Do not commit AWS credentials to GitHub.
+### Stage 3 — Integration Testing
 
-## 5. Cost Management
-
-- Use DynamoDB on-demand capacity.
-- Use minimal Lambda memory configuration.
-- Avoid unnecessary AWS resources.
-- Monitor the remaining Learner Lab budget.
-- Remove unused resources when no longer required.
-
-## 6. Verification Plan
-
-- Verify DynamoDB table availability.
-- Verify Lambda function execution.
-- Verify Lambda connectivity to DynamoDB.
-- Verify API Gateway response.
+- Invoke Lambda function.
+- Test Create, Read, Update, and Delete operations.
+- Verify Lambda response.
 - Verify CloudWatch execution logs.
 
-## 7. Expected Outcome
+### Stage 4 — Security Testing
 
-The initial serverless infrastructure is configured and ready for further application development.
+- Test authenticated HTTPS requests.
+- Test unauthorized requests.
+- Verify S3 Block Public Access.
+- Verify S3 encryption.
+
+### Stage 5 — Continuous Integration
+
+- Push source code to GitHub.
+- Trigger GitHub Actions workflow.
+- Validate Python syntax.
+- Validate deployment script.
+- Package Lambda function.
+- Generate deployment artifact.
+
+### Stage 6 — Application Redeployment
+
+- Download deployment artifact.
+- Upload artifact to AWS CloudShell.
+- Update Lambda function code.
+- Wait for deployment completion.
+- Perform integration testing.
+
+## 5. Recovery Strategy
+
+If the Sandbox environment is reset:
+
+1. Start a new Sandbox session.
+2. Retrieve the source code and deployment script.
+3. Execute the deployment script.
+4. Verify infrastructure availability.
+5. Perform integration testing.
+
+If a Lambda code update fails, the previous deployment artifact can be used to restore the application code.
+
+Infrastructure provisioning and code rollback do not automatically restore deleted product data. Data backup and restoration require a separate mechanism.
+
+## 6. Cost Management
+
+- Use serverless services.
+- Avoid unnecessary EC2 instances.
+- Use small JSON objects for testing.
+- Avoid unnecessary resource duplication.
+- Monitor AWS Academy budget.
+- End the lab after completing the required activities.
+
+## 7. Deployment Limitations
+
+AWS Academy Sandbox restricts certain AWS operations, including the creation of API Gateway and DynamoDB resources in the tested environment.
+
+The current IAM configuration does not provide a GitHub OIDC provider or a suitable trust policy for GitHub Actions.
+
+Therefore, the project implements automated CI and manual-triggered deployment using AWS CloudShell.
+
+## 8. Future Implementation
+
+- Implement four independent CRUD API endpoints.
+- Develop the inventory management interface.
+- Add input validation and error handling.
+- Implement low-stock notifications.
+- Develop a data backup and recovery mechanism.
+- Evaluate fully automated CD if permissions become available.
