@@ -1,53 +1,65 @@
 import json
-import os
 import boto3
-import logging
+import os
+import uuid
 
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
-
-dynamodb = boto3.client("dynamodb")
-
-TABLE_NAME = os.environ.get(
-    "TABLE_NAME", "stockly-products"
-)
-
+s3 = boto3.client("s3")
+BUCKET = os.environ["BUCKET_NAME"]
 
 def lambda_handler(event, context):
+    key = f"tests/{uuid.uuid4()}.json"
+
     try:
-        response = dynamodb.describe_table(
-            TableName=TABLE_NAME
+        product = {
+            "productId": "PRD-TEST",
+            "name": "Indomie Goreng",
+            "price": 3500,
+            "stock": 45
+        }
+
+        s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(product),
+            ContentType="application/json"
+        )
+        print("CREATE: Success")
+
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        data = json.loads(response["Body"].read())
+        print("READ:", data)
+
+        data["stock"] = 3
+
+        s3.put_object(
+            Bucket=BUCKET,
+            Key=key,
+            Body=json.dumps(data),
+            ContentType="application/json"
         )
 
-        table_status = response["Table"]["TableStatus"]
+        response = s3.get_object(Bucket=BUCKET, Key=key)
+        updated = json.loads(response["Body"].read())
 
-        logger.info("DynamoDB connection successful")
+        assert updated["stock"] == 3
+        print("UPDATE:", updated)
+
+        s3.delete_object(Bucket=BUCKET, Key=key)
+        print("DELETE: Success")
 
         return {
             "statusCode": 200,
-            "headers": {
-                "Content-Type": "application/json"
-            },
+            "headers": {"Content-Type": "application/json"},
             "body": json.dumps({
                 "application": "Stockly",
-                "status": "success",
-                "message": "AWS connectivity test successful",
-                "database": TABLE_NAME,
-                "tableStatus": table_status
+                "storage": "Amazon S3",
+                "message": "All CRUD tests passed!"
             })
         }
 
-    except Exception:
-        logger.exception("Connectivity test failed")
-
+    except Exception as e:
+        print("ERROR:", str(e))
         return {
             "statusCode": 500,
-            "headers": {
-                "Content-Type": "application/json"
-            },
-            "body": json.dumps({
-                "application": "Stockly",
-                "status": "error",
-                "message": "AWS connectivity test failed"
-            })
+            "body": json.dumps({"error": str(e)})
         }
