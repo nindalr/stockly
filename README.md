@@ -1,7 +1,5 @@
 # Stockly — Serverless Inventory Management
 
-## Project Overview
-
 Stockly merupakan aplikasi manajemen inventaris berbasis cloud yang digunakan untuk mengelola data produk, harga, dan stok barang melalui REST API. Aplikasi menggunakan arsitektur serverless pada AWS sehingga tidak memerlukan pengelolaan server secara langsung.
 
 ## Project Information
