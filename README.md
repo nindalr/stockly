@@ -44,6 +44,7 @@ Stockly menggunakan Lambda Function URL sebagai endpoint HTTPS. Permintaan yang 
 | Amazon CloudWatch | Logging and monitoring |
 | Python 3.12 | Backend programming language |
 | AWS CLI | Infrastructure deployment |
+| Boto3 and Botocore | AWS SDK and SigV4 authentication |
 | GitHub Actions | Continuous Integration |
 | Pytest and Moto | Automated unit testing |
 | GitHub | Version control |
@@ -107,12 +108,17 @@ stockly/
 │   ├── architecture.png
 │   └── deployment-plan.md
 ├── evidence/
+│   ├── README.md
+│   ├── W12-*.png
+│   └── W14-*.png
 ├── starter/
+│   ├── api_test.py
 │   ├── deploy.sh
 │   └── lambda_function.py
 ├── tests/
 │   └── test_lambda.py
 ├── requirements-dev.txt
+├── .gitattributes
 ├── .gitignore
 └── README.md
 ```
@@ -126,6 +132,7 @@ stockly/
 - Existing IAM LabRole.
 - AWS CLI and Python 3.
 - Git repository access.
+- AWS permissions required for deployment and API invocation.
 
 ### Deployment Steps
 
@@ -149,12 +156,18 @@ Deployment script menjalankan proses berikut:
 
 Apabila resource sudah tersedia, deployment script akan memperbarui fungsi Lambda tanpa menghapus data produk pada Amazon S3.
 
+Dokumentasi deployment secara lengkap tersedia pada:
+
+[Stockly Deployment Plan](docs/deployment-plan.md)
+
 ## Local Testing
+
+Jalankan perintah berikut dari root repository.
 
 Install testing dependencies:
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 Run automated tests:
@@ -162,6 +175,166 @@ Run automated tests:
 ```bash
 python -m pytest tests/ -v
 ```
+
+Automated unit testing menggunakan Pytest dan Moto untuk menguji application logic serta simulasi interaksi dengan Amazon S3 tanpa memerlukan deployment AWS secara langsung.
+
+## Live API Testing
+
+Stockly menyediakan script `starter/api_test.py` untuk menguji REST API menggunakan autentikasi AWS Signature Version 4 (SigV4).
+
+Script mengambil Lambda Function URL secara otomatis melalui AWS SDK dan menggunakan credentials dari sesi AWS yang aktif tanpa menyimpan credentials di dalam source code.
+
+### Testing Prerequisites
+
+- Active AWS Academy Sandbox session.
+- Stockly Lambda function telah berhasil di-deploy.
+- Lambda Function URL menggunakan AWS_IAM authentication.
+- Python 3 dan Boto3 tersedia.
+- Pengguna memiliki permission untuk membaca konfigurasi Function URL dan melakukan authenticated invocation.
+
+Apabila Boto3 belum tersedia, jalankan:
+
+```bash
+python3 -m pip install --user boto3
+```
+
+Jalankan pengujian melalui AWS CloudShell dari root repository:
+
+```bash
+cd starter
+```
+
+### 1. Health Check
+
+```bash
+python3 api_test.py GET /health
+```
+
+Expected result:
+
+- HTTP Status: 200
+- Application status: healthy
+
+### 2. Create Product
+
+```bash
+python3 api_test.py POST /products '{"name":"Indomie Goreng","category":"Makanan","price":3500,"stock":45,"minStock":5}'
+```
+
+Expected result:
+
+- HTTP Status: 201
+- Produk berhasil ditambahkan.
+- Product ID dihasilkan.
+- Data produk tersimpan pada Amazon S3.
+
+Simpan nilai `productId` dari response untuk pengujian update dan delete.
+
+### 3. Read Products
+
+```bash
+python3 api_test.py GET /products
+```
+
+Expected result:
+
+- HTTP Status: 200
+- Daftar produk berhasil ditampilkan.
+- Produk yang sebelumnya ditambahkan tersedia pada response.
+
+### 4. Update Product
+
+```bash
+python3 api_test.py PUT /products/PRODUCT_ID '{"name":"Indomie Goreng","category":"Makanan","price":3500,"stock":3,"minStock":5}'
+```
+
+Ganti `PRODUCT_ID` dengan nilai `productId` yang diperoleh dari hasil Create Product.
+
+Expected result:
+
+- HTTP Status: 200
+- Data produk berhasil diperbarui.
+- Stok produk berubah dari 45 menjadi 3.
+
+### 5. Verify Updated Product
+
+```bash
+python3 api_test.py GET /products
+```
+
+Expected result:
+
+- HTTP Status: 200
+- Data produk menampilkan stok terbaru.
+
+### 6. Delete Product
+
+```bash
+python3 api_test.py DELETE /products/PRODUCT_ID
+```
+
+Expected result:
+
+- HTTP Status: 200
+- Produk berhasil dihapus dari Amazon S3.
+
+### 7. Verify Product Deletion
+
+```bash
+python3 api_test.py GET /products
+```
+
+Expected result:
+
+- HTTP Status: 200
+- Produk yang telah dihapus tidak lagi tersedia pada daftar produk.
+
+### 8. Product Not Found
+
+```bash
+python3 api_test.py DELETE /products/PRODUCT_ID
+```
+
+Gunakan kembali ID produk yang sebelumnya telah dihapus.
+
+Expected result:
+
+- HTTP Status: 404
+- Aplikasi memberikan respons bahwa produk tidak ditemukan.
+
+### Authentication Testing
+
+Untuk menguji akses tanpa autentikasi, ambil Function URL menggunakan AWS CLI:
+
+```bash
+FUNCTION_URL=$(aws lambda get-function-url-config \
+  --function-name stockly-test-function \
+  --region us-east-1 \
+  --query FunctionUrl \
+  --output text)
+```
+
+Kirim unsigned HTTP request:
+
+```bash
+curl -i "${FUNCTION_URL%/}/health"
+```
+
+Expected result:
+
+- HTTP Status: 403 Forbidden
+
+Kemudian lakukan authenticated request:
+
+```bash
+python3 api_test.py GET /health
+```
+
+Expected result:
+
+- HTTP Status: 200
+
+Pengujian ini menunjukkan bahwa Lambda Function URL hanya dapat diakses melalui permintaan yang memiliki autentikasi dan permission AWS yang sesuai.
 
 ## CI/CD Strategy
 
@@ -178,7 +351,13 @@ Pipeline mencakup:
 7. Lambda function packaging.
 8. Deployment artifact generation.
 
-Deployment ke AWS dilakukan melalui CloudShell dengan trigger manual. Fully automated Continuous Deployment belum diterapkan karena keterbatasan IAM dan OIDC pada AWS Academy Sandbox.
+Deployment ke AWS dilakukan melalui CloudShell dengan trigger manual menggunakan deployment script.
+
+Fully automated Continuous Deployment belum diterapkan karena keterbatasan IAM dan OIDC pada AWS Academy Sandbox.
+
+Workflow dapat diakses melalui:
+
+[Stockly GitHub Actions](https://github.com/nindalr/stockly/actions)
 
 ## Security
 
@@ -189,6 +368,7 @@ Deployment ke AWS dilakukan melalui CloudShell dengan trigger manual. Fully auto
 - Server-side encryption menggunakan SSE-S3 AES256.
 - CloudWatch execution logging.
 - Tidak menggunakan hardcoded AWS credentials.
+- AWS credentials diperoleh dari sesi AWS yang aktif melalui AWS SDK.
 
 ## Testing Results
 
@@ -246,9 +426,28 @@ Amazon S3 sesuai untuk penyimpanan JSON sederhana, tetapi memiliki keterbatasan 
 
 Dokumentasi pengujian tersedia pada folder berikut:
 
-[Testing and Deployment Evidence](evidence/)
+[Testing and Deployment Evidence](evidence/README.md)
 
 Evidence mencakup perkembangan Week 12 hingga implementasi final Week 14.
+
+| Evidence Category | Total |
+|---|---|
+| Week 12 — Initial Architecture and AWS Setup | 11 screenshots |
+| Week 14 — Final Implementation and Testing | 26 screenshots |
+| Total | 37 screenshots |
+
+Evidence Week 14 mencakup:
+
+- Automated unit testing.
+- GitHub Actions Continuous Integration.
+- AWS infrastructure deployment.
+- Live REST API testing.
+- Amazon S3 storage verification.
+- Data persistence after redeployment.
+- Failure and recovery testing.
+- Authentication and security verification.
+- CloudWatch logging and monitoring.
+- Final CI pipeline verification.
 
 ## Cleanup
 
@@ -259,7 +458,9 @@ Setelah demonstrasi dan pengumpulan evidence selesai:
 3. Hapus CloudWatch log group Stockly apabila evidence telah disimpan.
 4. Akhiri sesi AWS Academy Sandbox.
 
-Resource Sandbox dapat terhapus setelah sesi berakhir. Deployment script disediakan untuk membantu provisioning ulang.
+IAM LabRole tidak perlu dihapus karena merupakan role bawaan AWS Academy.
+
+Resource Sandbox dapat terhapus setelah sesi berakhir. Deployment script disediakan untuk membantu provisioning ulang, tetapi tidak menjamin pemulihan data yang telah terhapus.
 
 ## Project Status
 
