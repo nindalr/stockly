@@ -1,10 +1,14 @@
+
 name: Stockly CI/CD
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/week14-final
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,7 +16,7 @@ permissions:
 
 jobs:
   continuous-integration:
-    name: Validate and Build
+    name: Validate, Test and Build
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +28,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
       - name: Validate Python syntax
         run: |
           python -m py_compile starter/lambda_function.py
@@ -31,6 +40,10 @@ jobs:
       - name: Validate deployment script
         run: |
           bash -n starter/deploy.sh
+
+      - name: Run automated tests
+        run: |
+          python -m pytest tests/ -v
 
       - name: Package Lambda function
         run: |
