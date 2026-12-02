@@ -1,42 +1,51 @@
-**NINDA ALIFA RACHMAYANTI - 24/545484/TK/60679**
-
 
 # Stockly — Serverless Inventory Management
 
-Stockly merupakan sistem manajemen inventaris berbasis cloud yang dirancang untuk membantu toko dalam mengelola data produk, harga, dan stok barang menggunakan arsitektur serverless pada AWS.
+**Ninda Alifa Rachmayanti — 24/545484/TK/60679**
+
+## Project Overview
+
+Stockly merupakan aplikasi manajemen inventaris berbasis cloud yang digunakan untuk mengelola data produk, harga, dan stok barang melalui REST API. Aplikasi menggunakan arsitektur serverless pada AWS sehingga tidak memerlukan pengelolaan server secara langsung.
 
 ## Project Information
 
-- Project: Stockly
 - Course: Cloud Computing
 - Track: C — Serverless
 - Environment: AWS Academy Sandbox
 - Region: us-east-1
+- Application Version: 2.0.0
+- Status: Final Implementation — Week 14
 
-## Project Objectives
+## Main Features
 
-- Mengelola data produk melalui operasi CRUD.
-- Menyimpan data produk secara terpusat pada AWS.
-- Menerapkan arsitektur serverless tanpa pengelolaan server.
-- Menerapkan keamanan akses dan monitoring.
-- Mengotomatisasi proses build dan provisioning infrastruktur.
+- Menambahkan data produk.
+- Menampilkan daftar produk.
+- Memperbarui informasi dan stok produk.
+- Menghapus data produk.
+- Menyimpan data secara persisten pada Amazon S3.
+- Memeriksa kondisi aplikasi melalui health check.
+- Mengamankan akses API menggunakan AWS IAM.
+- Mencatat aktivitas dan kesalahan melalui CloudWatch.
 
 ## Architecture
 
 ![Stockly Architecture](docs/architecture.png)
+
+Stockly menggunakan Lambda Function URL sebagai endpoint HTTPS. Permintaan yang telah terautentikasi diproses oleh AWS Lambda, kemudian data produk disimpan atau diambil dari Amazon S3. Aktivitas aplikasi dicatat melalui Amazon CloudWatch.
 
 ## Technology Stack
 
 | Technology | Function |
 |---|---|
 | AWS Lambda | Application logic |
-| Lambda Function URL | HTTPS endpoint |
-| Amazon S3 | Product JSON storage |
-| AWS IAM LabRole | Access management |
+| Lambda Function URL | REST API HTTPS endpoint |
+| Amazon S3 | Persistent JSON storage |
+| AWS IAM LabRole | Execution permissions |
 | Amazon CloudWatch | Logging and monitoring |
 | Python 3.12 | Backend programming language |
 | AWS CLI | Infrastructure deployment |
 | GitHub Actions | Continuous Integration |
+| Pytest and Moto | Automated unit testing |
 | GitHub | Version control |
 
 ## Data Entity
@@ -49,83 +58,213 @@ Stockly menggunakan satu entitas utama, yaitu Product.
 | name | String | Product name |
 | category | String | Product category |
 | price | Number | Product price |
-| stock | Number | Available stock |
-| minStock | Number | Minimum stock threshold |
+| stock | Integer | Available stock |
+| minStock | Integer | Minimum stock threshold |
 | createdAt | String | Product creation timestamp |
+| updatedAt | String | Product update timestamp |
 
-Data produk direncanakan disimpan sebagai JSON objects pada Amazon S3.
+Data produk disimpan sebagai JSON objects pada Amazon S3 dengan prefix `products/`.
 
-## Planned API Endpoints
+## REST API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | /products | Create a product |
-| GET | /products | Retrieve products |
-| PUT | /products/{id} | Update a product |
-| DELETE | /products/{id} | Delete a product |
+| Method | Endpoint | Description | Success Status |
+|---|---|---|---|
+| GET | /health | Application health check | 200 |
+| POST | /products | Create a product | 201 |
+| GET | /products | Retrieve all products | 200 |
+| PUT | /products/{id} | Update a product | 200 |
+| DELETE | /products/{id} | Delete a product | 200 |
 
-Endpoint tersebut merupakan rancangan implementasi tahap berikutnya. Starter code Week 12 digunakan untuk menguji konektivitas dan integrasi CRUD antara AWS Lambda dan Amazon S3.
+### Example Product Request
 
-## Security
+```json
+{
+  "name": "Indomie Goreng",
+  "category": "Makanan",
+  "price": 3500,
+  "stock": 45,
+  "minStock": 5
+}
+```
 
-- AWS_IAM authentication.
-- AWS Signature Version 4 (SigV4).
-- IAM LabRole execution permissions.
-- S3 Block Public Access.
-- Server-side encryption (SSE-S3 AES256).
-- CloudWatch execution logging.
+### Error Handling
+
+| HTTP Status | Description |
+|---|---|
+| 400 | Invalid request or input |
+| 403 | Unauthorized access |
+| 404 | Product or endpoint not found |
+| 503 | Storage service unavailable |
+
+## Repository Structure
+
+```text
+stockly/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml
+├── docs/
+│   ├── architecture.png
+│   └── deployment-plan.md
+├── evidence/
+├── starter/
+│   ├── deploy.sh
+│   └── lambda_function.py
+├── tests/
+│   └── test_lambda.py
+├── requirements-dev.txt
+├── .gitignore
+└── README.md
+```
 
 ## Deployment
 
-Deployment infrastruktur dilakukan melalui AWS CloudShell.
+### Prerequisites
+
+- Active AWS Academy Sandbox session.
+- AWS CloudShell.
+- Existing IAM LabRole.
+- AWS CLI and Python 3.
+- Git repository access.
+
+### Deployment Steps
+
+Clone the repository through AWS CloudShell:
 
 ```bash
-cd starter
+git clone https://github.com/nindalr/stockly.git
+cd stockly/starter
 chmod +x deploy.sh
 ./deploy.sh
 ```
 
-Script digunakan pada environment yang belum memiliki resource Stockly.
+Deployment script menjalankan proses berikut:
+
+1. Membuat atau menggunakan kembali bucket Amazon S3.
+2. Mengaktifkan Block Public Access dan encryption.
+3. Melakukan packaging kode Lambda.
+4. Membuat atau memperbarui AWS Lambda.
+5. Mengonfigurasi Function URL dengan AWS_IAM.
+6. Menjalankan application health check.
+
+Apabila resource sudah tersedia, deployment script akan memperbarui fungsi Lambda tanpa menghapus data produk pada Amazon S3.
+
+## Local Testing
+
+Install testing dependencies:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+Run automated tests:
+
+```bash
+python -m pytest tests/ -v
+```
 
 ## CI/CD Strategy
 
-GitHub Actions menjalankan proses Continuous Integration secara otomatis ketika terdapat perubahan pada repository.
+GitHub Actions menjalankan Continuous Integration secara otomatis ketika terdapat perubahan pada repository sesuai konfigurasi workflow.
 
 Pipeline mencakup:
 
-1. Python syntax validation.
-2. Deployment script validation.
-3. Lambda function packaging.
-4. Deployment artifact generation.
+1. Repository checkout.
+2. Python environment setup.
+3. Dependency installation.
+4. Python syntax validation.
+5. Deployment script validation.
+6. Automated unit testing.
+7. Lambda function packaging.
+8. Deployment artifact generation.
 
-Artifact yang dihasilkan digunakan untuk deployment ke AWS Lambda melalui CloudShell dengan trigger manual.
+Deployment ke AWS dilakukan melalui CloudShell dengan trigger manual. Fully automated Continuous Deployment belum diterapkan karena keterbatasan IAM dan OIDC pada AWS Academy Sandbox.
 
-Fully automated CD belum diterapkan karena keterbatasan konfigurasi IAM dan OIDC pada AWS Academy Sandbox.
+## Security
+
+- AWS_IAM authentication pada Lambda Function URL.
+- AWS Signature Version 4 (SigV4) untuk authenticated requests.
+- IAM LabRole sebagai Lambda execution role.
+- S3 Block Public Access.
+- Server-side encryption menggunakan SSE-S3 AES256.
+- CloudWatch execution logging.
+- Tidak menggunakan hardcoded AWS credentials.
 
 ## Testing Results
 
-| Testing | Status |
+| Testing Scenario | Result |
 |---|---|
-| AWS Lambda provisioning | Passed |
-| Amazon S3 provisioning | Passed |
-| Lambda-S3 CRUD integration | Passed |
-| Unauthorized access testing | Passed |
-| S3 security configuration | Passed |
-| CloudWatch logging | Passed |
-| Automated infrastructure deployment | Passed |
+| Automated unit testing | Passed |
 | GitHub Actions CI | Passed |
-| Artifact-based deployment | Passed |
+| AWS infrastructure deployment | Passed |
+| Live API health check | Passed |
+| Create product | Passed |
+| Read products | Passed |
+| Update product | Passed |
+| Delete product | Passed |
+| S3 data storage verification | Passed |
+| Data persistence after redeployment | Passed |
+| Product not found handling | Passed |
+| Storage failure simulation | Passed |
+| Application recovery | Passed |
+| Unauthorized access rejection | Passed |
+| Authenticated API access | Passed |
+| S3 public access protection | Passed |
+| S3 encryption verification | Passed |
+| IAM execution role verification | Passed |
+| CloudWatch logging | Passed |
 
-## Environment Limitations
+## Data Persistence
 
-Rancangan awal menggunakan API Gateway dan DynamoDB. Namun, pembuatan resource tersebut mengalami pembatasan permission pada AWS Academy Sandbox.
+Pengujian dilakukan dengan menyimpan data produk pada Amazon S3, melakukan redeployment AWS Lambda, kemudian mengakses kembali data melalui REST API.
 
-Sebagai alternatif, Stockly menggunakan Lambda Function URL dan Amazon S3 dengan tetap mempertahankan pendekatan serverless.
+Hasil pengujian menunjukkan bahwa data produk tetap tersedia setelah redeployment karena penyimpanan data terpisah dari application logic.
 
-Resource Sandbox dapat terhapus setelah sesi berakhir. Deployment script disediakan untuk membantu proses provisioning ulang.
+Persistensi ini berlaku selama resource Amazon S3 masih tersedia, bukan setelah penghapusan resource Sandbox.
+
+## Failure and Recovery
+
+Pengujian kegagalan dilakukan dengan mengubah konfigurasi bucket pada AWS Lambda menjadi bucket yang tidak tersedia.
+
+Aplikasi berhasil mendeteksi kegagalan penyimpanan dan memberikan HTTP Status 503 dengan pesan "Storage service unavailable".
+
+Setelah konfigurasi bucket dikembalikan, health check menghasilkan HTTP Status 200 dan data produk dapat diakses kembali.
+
+Kesalahan tersebut juga berhasil tercatat pada Amazon CloudWatch.
+
+## Architecture Trade-offs
+
+Rancangan awal menggunakan Amazon API Gateway dan DynamoDB. Namun, pembuatan resource tersebut mengalami pembatasan permission pada AWS Academy Sandbox.
+
+Sebagai alternatif, Stockly menggunakan Lambda Function URL dan Amazon S3.
+
+Pendekatan ini tetap mendukung REST API, persistent storage, keamanan akses, dan arsitektur serverless dengan kompleksitas deployment yang lebih rendah.
+
+Amazon S3 sesuai untuk penyimpanan JSON sederhana, tetapi memiliki keterbatasan dibandingkan database khusus dalam melakukan query kompleks dan concurrent updates.
+
+## Evidence
+
+Dokumentasi pengujian tersedia pada folder berikut:
+
+[Testing and Deployment Evidence](evidence/)
+
+Evidence mencakup perkembangan Week 12 hingga implementasi final Week 14.
+
+## Cleanup
+
+Setelah demonstrasi dan pengumpulan evidence selesai:
+
+1. Hapus Lambda Function URL dan fungsi Lambda Stockly.
+2. Hapus data pengujian dan bucket S3 apabila tidak diperlukan lagi.
+3. Hapus CloudWatch log group Stockly apabila evidence telah disimpan.
+4. Akhiri sesi AWS Academy Sandbox.
+
+Resource Sandbox dapat terhapus setelah sesi berakhir. Deployment script disediakan untuk membantu provisioning ulang.
 
 ## Project Status
 
-Week 12 — Architecture Design and Initial AWS Setup.
+Week 12 — Architecture Design and Initial AWS Setup: Completed.
 
-Implementasi endpoint CRUD secara terpisah dan pengembangan antarmuka pengguna direncanakan pada tahap berikutnya.
+Week 14 — Working AWS Application and Final Implementation: Completed.
+
+Stockly telah berhasil diimplementasikan sebagai aplikasi REST API berbasis serverless dengan operasi CRUD, persistent storage, keamanan akses, automated testing, monitoring, serta mekanisme failure and recovery.

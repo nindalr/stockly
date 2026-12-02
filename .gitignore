@@ -2,9 +2,25 @@
 __pycache__/
 *.pyc
 .venv/
+venv/
 .pytest_cache/
 
 # Deployment artifacts
 function.zip
 response.json
 dist/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+.aws/
+credentials
+credentials.json
+*.pem
+*.key
+
+# IDE and operating system
+.vscode/
+.DS_Store
+Thumbs.db
