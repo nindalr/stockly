@@ -10,6 +10,7 @@ Dokumentasi ini berisi bukti implementasi, deployment, pengujian, keamanan, dan 
 | [W14-01](W14-01-local-unit-testing.png) | Pengujian unit secara lokal untuk memverifikasi fungsi aplikasi. |
 | [W14-02](W14-02-github-actions.png) | Pelaksanaan pipeline Continuous Integration melalui GitHub Actions. |
 | [W14-03](W14-03-ci-automated-testing.png) | Pengujian otomatis dan validasi source code pada pipeline CI. |
+| [W14-26](W14-26-final-ci-verification.png) | Verifikasi akhir pipeline CI setelah finalisasi dokumentasi Week 14. Pipeline berhasil dalam 22 detik dan menghasilkan satu deployment artifact. |
 
 ## 2. AWS Deployment
 
